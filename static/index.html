@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>RBA Ops Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f5f0e8;
+            margin: 30px;
+        }
+
+        h1 {
+            color: #d62300;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>RBA Ops Dashboard</h1>
+    <div class="grid">
+        <div class="card">
+            <h3>Revenue by channel</h3><canvas id="channels"></canvas>
+        </div>
+        <div class="card">
+            <h3>Store ranking</h3><canvas id="stores"></canvas>
+        </div>
+        <div class="card">
+            <h3>Orders by hour</h3>
+            <select id="storePick">
+                <option value="">All stores</option>
+                <option value="1">Andheri West</option>
+                <option value="2">Bandra Linking Road</option>
+                <option value="3">Powai Hiranandani</option>
+                <option value="4">Thane Viviana</option>
+                <option value="5">Lower Parel Phoenix</option>
+            </select>
+            <canvas id="hours"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Ask our API for data and turn the JSON reply into JavaScript objects
+        async function getJSON(url) {
+            const res = await fetch(url);
+            return res.json();
+        }
+
+        async function drawChannels() {
+            const data = await getJSON("/reports/channels");
+            new Chart(document.getElementById("channels"), {
+                type: "bar",
+                data: {
+                    labels: data.map(r => r.channel),
+                    datasets: [{ label: "Revenue (Rs)", data: data.map(r => r.revenue) }]
+                }
+            });
+        }
+
+        async function drawStores() {
+            const data = await getJSON("/reports/stores");
+            new Chart(document.getElementById("stores"), {
+                type: "bar",
+                data: {
+                    labels: data.map(r => r.store),
+                    datasets: [{ label: "Revenue (Rs)", data: data.map(r => r.revenue) }]
+                },
+                options: { indexAxis: "y" }
+            });
+        }
+
+        let hoursChart;
+        async function drawHours() {
+            const storeId = document.getElementById("storePick").value;
+            const url = storeId ? `/reports/hours?store_id=${storeId}` : "/reports/hours";
+            const data = await getJSON(url);
+            if (hoursChart) hoursChart.destroy();
+            hoursChart = new Chart(document.getElementById("hours"), {
+                type: "line",
+                data: {
+                    labels: data.map(r => r.hour + ":00"),
+                    datasets: [{ label: "Orders", data: data.map(r => r.orders) }]
+                },
+                options: { scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        document.getElementById("storePick").addEventListener("change", drawHours);
+        drawChannels();
+        drawStores();
+        drawHours();
+    </script>
+</body>
+
+</html>

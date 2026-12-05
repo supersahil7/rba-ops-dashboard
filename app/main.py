@@ -2,6 +2,7 @@ import os
 import mysql.connector
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse
 
 app = FastAPI(title="RBA Ops Dashboard API")
 
@@ -103,3 +104,7 @@ def create_order(order: NewOrder):
     finally:
         cur.close()
         conn.close()
+
+@app.get("/")
+def dashboard():
+    return FileResponse("static/index.html")
