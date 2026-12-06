@@ -250,8 +250,25 @@
       </tr>`).join("");
         }
 
+        function getKey() {
+            let key = localStorage.getItem("rbaKey");
+            if (!key) {
+                key = prompt("Staff API key:");
+                if (key) localStorage.setItem("rbaKey", key);
+            }
+            return key;
+        }
+
         async function advance(id) {
-            await fetch(`/orders/${id}/advance`, { method: "PATCH" });
+            const res = await fetch(`/orders/${id}/advance`, {
+                method: "PATCH",
+                headers: { "X-API-Key": getKey() }
+            });
+            if (res.status === 401) {
+                localStorage.removeItem("rbaKey");
+                alert("Wrong API key. Click again to re-enter it.");
+                return;
+            }
             drawBoard();
             drawKpis();
         }

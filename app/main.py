@@ -1,10 +1,18 @@
 import os
 import mysql.connector
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 
 app = FastAPI(title="RBA Ops Dashboard API")
+
+
+# ---------- security ----------
+API_KEY = os.environ.get("RBA_API_KEY")
+
+def require_key(x_api_key: str | None = Header(default=None)):
+    if not API_KEY or x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
 # ---------- helpers ----------
@@ -76,7 +84,7 @@ def store_ranking():
     """
     return run_query(sql)
 
-@app.post("/orders", status_code=201)
+@app.post("/orders", status_code=201, dependencies=[Depends(require_key)])
 def create_order(order: NewOrder):
     conn = get_conn()
     cur = conn.cursor()
@@ -105,6 +113,8 @@ def create_order(order: NewOrder):
         cur.close()
         conn.close()
 
+
+# ---------- dashboard page ----------
 @app.get("/")
 def dashboard():
     return FileResponse("static/index.html")
@@ -141,7 +151,7 @@ def active_orders():
     """
     return run_query(sql)
 
-@app.patch("/orders/{order_id}/advance")
+@app.patch("/orders/{order_id}/advance", dependencies=[Depends(require_key)])
 def advance_order(order_id: int):
     rows = run_query("SELECT status FROM orders WHERE order_id = %s", (order_id,))
     if not rows:
