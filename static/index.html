@@ -1,62 +1,204 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="UTF-8">
     <title>RBA Ops Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
-            font-family: sans-serif;
-            background: #f5f0e8;
-            margin: 30px;
+            font-family: system-ui, sans-serif;
+            margin: 0;
+            background: #f5f5f7;
+            color: #222;
         }
 
-        h1 {
-            color: #d62300;
+        header {
+            background: #d62300;
+            color: white;
+            padding: 16px 24px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        main {
+            padding: 24px;
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+        }
+
+        .kpi-label {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-top: 6px;
         }
 
         .grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            gap: 16px;
+            margin-bottom: 24px;
         }
 
-        .card {
-            background: white;
-            padding: 20px;
+        h2 {
+            font-size: 16px;
+            margin: 0 0 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .badge {
+            padding: 3px 8px;
             border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .PLACED {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+
+        .PREPARING {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .READY {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        button {
+            background: #d62300;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+
+        select {
+            padding: 4px;
         }
     </style>
 </head>
 
 <body>
-    <h1>RBA Ops Dashboard</h1>
-    <div class="grid">
-        <div class="card">
-            <h3>Revenue by channel</h3><canvas id="channels"></canvas>
+    <header>
+        <h1>🍔 RBA Ops Dashboard</h1>
+    </header>
+    <main>
+        <!-- KPI cards -->
+        <div class="kpis">
+            <div class="card">
+                <div class="kpi-label">Revenue</div>
+                <div class="kpi-value" id="k-rev">…</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Orders</div>
+                <div class="kpi-value" id="k-orders">…</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Average bill</div>
+                <div class="kpi-value" id="k-avg">…</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Cancellation rate</div>
+                <div class="kpi-value" id="k-cancel">…</div>
+            </div>
         </div>
-        <div class="card">
-            <h3>Store ranking</h3><canvas id="stores"></canvas>
+
+        <!-- Charts -->
+        <div class="grid">
+            <div class="card">
+                <h2>Revenue by channel</h2><canvas id="channels"></canvas>
+            </div>
+            <div class="card">
+                <h2>Store ranking</h2><canvas id="stores"></canvas>
+            </div>
         </div>
-        <div class="card">
-            <h3>Orders by hour</h3>
-            <select id="storePick">
-                <option value="">All stores</option>
-                <option value="1">Andheri West</option>
-                <option value="2">Bandra Linking Road</option>
-                <option value="3">Powai Hiranandani</option>
-                <option value="4">Thane Viviana</option>
-                <option value="5">Lower Parel Phoenix</option>
-            </select>
-            <canvas id="hours"></canvas>
+        <div class="card" style="margin-bottom:24px">
+            <h2>Orders by hour
+                <select id="store">
+                    <option value="">All stores</option>
+                    <option value="1">Store 1</option>
+                    <option value="2">Store 2</option>
+                    <option value="3">Store 3</option>
+                    <option value="4">Store 4</option>
+                    <option value="5">Store 5</option>
+                </select>
+            </h2>
+            <canvas id="hours" height="80"></canvas>
         </div>
-    </div>
+
+        <!-- Order status board -->
+        <div class="card">
+            <h2>Live order board</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Store</th>
+                        <th>Channel</th>
+                        <th>Status</th>
+                        <th>Placed</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="board"></tbody>
+            </table>
+        </div>
+    </main>
 
     <script>
-        // Ask our API for data and turn the JSON reply into JavaScript objects
+        const inr = n => "₹" + Number(n).toLocaleString("en-IN");
+        let hoursChart;
+
         async function getJSON(url) {
             const res = await fetch(url);
             return res.json();
+        }
+
+        async function drawKpis() {
+            const k = await getJSON("/reports/kpis");
+            document.getElementById("k-rev").textContent = inr(k.revenue);
+            document.getElementById("k-orders").textContent = Number(k.total_orders).toLocaleString("en-IN");
+            document.getElementById("k-avg").textContent = inr(k.avg_bill);
+            document.getElementById("k-cancel").textContent = k.cancel_rate_pct + "%";
         }
 
         async function drawChannels() {
@@ -65,8 +207,9 @@
                 type: "bar",
                 data: {
                     labels: data.map(r => r.channel),
-                    datasets: [{ label: "Revenue (Rs)", data: data.map(r => r.revenue) }]
-                }
+                    datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#d62300" }]
+                },
+                options: { plugins: { legend: { display: false } } }
             });
         }
 
@@ -75,33 +218,47 @@
             new Chart(document.getElementById("stores"), {
                 type: "bar",
                 data: {
-                    labels: data.map(r => r.store),
-                    datasets: [{ label: "Revenue (Rs)", data: data.map(r => r.revenue) }]
+                    labels: data.map(r => "#" + r.store_rank + " " + r.store),
+                    datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#ff8732" }]
                 },
-                options: { indexAxis: "y" }
+                options: { indexAxis: "y", plugins: { legend: { display: false } } }
             });
         }
 
-        let hoursChart;
         async function drawHours() {
-            const storeId = document.getElementById("storePick").value;
-            const url = storeId ? `/reports/hours?store_id=${storeId}` : "/reports/hours";
-            const data = await getJSON(url);
+            const id = document.getElementById("store").value;
+            const data = await getJSON("/reports/hours" + (id ? "?store_id=" + id : ""));
             if (hoursChart) hoursChart.destroy();
             hoursChart = new Chart(document.getElementById("hours"), {
                 type: "line",
                 data: {
                     labels: data.map(r => r.hour + ":00"),
-                    datasets: [{ label: "Orders", data: data.map(r => r.orders) }]
+                    datasets: [{ label: "Orders", data: data.map(r => r.orders), borderColor: "#d62300" }]
                 },
-                options: { scales: { y: { beginAtZero: true } } }
+                options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
             });
         }
 
-        document.getElementById("storePick").addEventListener("change", drawHours);
-        drawChannels();
-        drawStores();
-        drawHours();
+        async function drawBoard() {
+            const rows = await getJSON("/orders/active");
+            document.getElementById("board").innerHTML = rows.map(o => `
+      <tr>
+        <td>#${o.order_id}</td><td>${o.store_id}</td><td>${o.channel}</td>
+        <td><span class="badge ${o.status}">${o.status}</span></td>
+        <td>${o.created_at.replace("T", " ").slice(0, 16)}</td>
+        <td><button onclick="advance(${o.order_id})">Next step →</button></td>
+      </tr>`).join("");
+        }
+
+        async function advance(id) {
+            await fetch(`/orders/${id}/advance`, { method: "PATCH" });
+            drawBoard();
+            drawKpis();
+        }
+
+        document.getElementById("store").addEventListener("change", drawHours);
+        drawKpis(); drawChannels(); drawStores(); drawHours(); drawBoard();
+        setInterval(drawBoard, 10000);   // refresh the board every 10 seconds
     </script>
 </body>
 

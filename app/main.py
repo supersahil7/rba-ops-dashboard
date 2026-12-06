@@ -108,3 +108,52 @@ def create_order(order: NewOrder):
 @app.get("/")
 def dashboard():
     return FileResponse("static/index.html")
+
+
+# ---------- KPI cards ----------
+@app.get("/reports/kpis")
+def kpis():
+    sql = """
+        SELECT
+          COUNT(DISTINCT o.order_id) AS total_orders,
+          SUM(CASE WHEN o.status <> 'CANCELLED' THEN oi.quantity * oi.unit_price ELSE 0 END) AS revenue,
+          ROUND(SUM(CASE WHEN o.status <> 'CANCELLED' THEN oi.quantity * oi.unit_price ELSE 0 END)
+                / COUNT(DISTINCT CASE WHEN o.status <> 'CANCELLED' THEN o.order_id END), 2) AS avg_bill,
+          ROUND(100 * COUNT(DISTINCT CASE WHEN o.status = 'CANCELLED' THEN o.order_id END)
+                / COUNT(DISTINCT o.order_id), 1) AS cancel_rate_pct
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.order_id
+    """
+    return run_query(sql)[0]
+
+
+# ---------- order status board ----------
+NEXT_STATUS = {"PLACED": "PREPARING", "PREPARING": "READY", "READY": "COMPLETED"}
+
+@app.get("/orders/active")
+def active_orders():
+    sql = """
+        SELECT order_id, store_id, channel, status, created_at
+        FROM orders
+        WHERE status IN ('PLACED', 'PREPARING', 'READY')
+        ORDER BY created_at DESC
+        LIMIT 20
+    """
+    return run_query(sql)
+
+@app.patch("/orders/{order_id}/advance")
+def advance_order(order_id: int):
+    rows = run_query("SELECT status FROM orders WHERE order_id = %s", (order_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Order not found")
+    current = rows[0]["status"]
+    if current not in NEXT_STATUS:
+        raise HTTPException(status_code=400, detail=f"Order is already {current}")
+    new = NEXT_STATUS[current]
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new, order_id))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"order_id": order_id, "from": current, "to": new}
