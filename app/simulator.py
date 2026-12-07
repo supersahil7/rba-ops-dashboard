@@ -1,0 +1,46 @@
+import os, random, threading, time
+
+NEXT = {"PLACED": "PREPARING", "PREPARING": "READY", "READY": "COMPLETED"}
+CHANNELS = ["POS", "APP", "KIOSK", "QR_DINEIN"]
+MAX_ACTIVE = 25      # never more than this many open orders
+INTERVAL = 30        # seconds between ticks
+
+def tick(get_conn):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT order_id, status FROM orders WHERE status IN ('PLACED','PREPARING','READY')")
+        active = cur.fetchall()
+        # move up to 3 random open orders one step forward
+        for oid, st in random.sample(active, min(3, len(active))):
+            cur.execute("UPDATE orders SET status=%s WHERE order_id=%s", (NEXT[st], oid))
+        # place one new order, unless the board is already full
+        if len(active) < MAX_ACTIVE:
+            cur.execute("SELECT DISTINCT store_id FROM orders")
+            stores = [r[0] for r in cur.fetchall()]
+            cur.execute("SELECT item_id FROM menu_items")
+            items = [r[0] for r in cur.fetchall()]
+            cur.execute("INSERT INTO orders (store_id, channel, status) VALUES (%s, %s, 'PLACED')",
+                        (random.choice(stores), random.choice(CHANNELS)))
+            oid = cur.lastrowid
+            for item in random.sample(items, random.randint(1, min(3, len(items)))):
+                cur.execute("""INSERT INTO order_items (order_id, item_id, quantity, unit_price)
+                               SELECT %s, item_id, %s, item_price FROM menu_items WHERE item_id=%s""",
+                            (oid, random.randint(1, 3), item))
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+def _loop(get_conn):
+    while True:
+        try:
+            tick(get_conn)
+        except Exception as e:
+            print("simulator error:", e)
+        time.sleep(INTERVAL)
+
+def start(get_conn):
+    if os.environ.get("SIMULATOR") == "1":
+        threading.Thread(target=_loop, args=(get_conn,), daemon=True).start()
+        print("order simulator started")

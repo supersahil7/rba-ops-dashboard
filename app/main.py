@@ -175,3 +175,11 @@ def advance_order(order_id: int):
     cur.close()
     conn.close()
     return {"order_id": order_id, "from": current, "to": new}
+
+
+# ---------- demo order simulator (only runs when SIMULATOR=1) ----------
+from app import simulator
+
+@app.on_event("startup")
+def _start_simulator():
+    simulator.start(get_conn)
