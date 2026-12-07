@@ -1,0 +1,30 @@
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-retries=20
+    env:
+      RBA_API_KEY: ci-test-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Load database
+        run: |
+          mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS rba_ops"
+          for f in db/01_schema.sql db/02_seed_small.sql db/03_seed_bulk.sql db/04_seed_realistic.sql; do
+            echo "Loading $f"; mysql -h127.0.0.1 -uroot -proot rba_ops < "$f"
+          done
+      - name: Write DB config
+        run: printf "[client]\nhost=127.0.0.1\nuser=root\npassword=root\ndatabase=rba_ops\n" > ~/.my.cnf
+      - run: python -m pytest -v
