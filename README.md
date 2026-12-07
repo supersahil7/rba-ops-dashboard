@@ -1,5 +1,7 @@
 # RBA Ops Dashboard
 
+![tests](https://github.com/supersahil7/rba-ops-dashboard/actions/workflows/tests.yml/badge.svg)
+
 A small, end-to-end operations dashboard for a multi-store quick-service restaurant chain (5 Mumbai stores). It covers order capture, sales reporting and a live chart dashboard.
 
 **Stack:** MySQL 8 · Python 3 · FastAPI · Chart.js
