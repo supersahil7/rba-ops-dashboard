@@ -27,6 +27,10 @@ def tick(get_conn):
                 cur.execute("""INSERT INTO order_items (order_id, item_id, quantity, unit_price)
                                SELECT %s, item_id, %s, item_price FROM menu_items WHERE item_id=%s""",
                             (oid, random.randint(1, 3), item))
+        # keep only the last 24h of simulated orders (seed orders are id <= 3005)
+        cur.execute("""DELETE oi FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
+                       WHERE o.order_id > 3005 AND o.created_at < NOW() - INTERVAL 1 DAY""")
+        cur.execute("DELETE FROM orders WHERE order_id > 3005 AND created_at < NOW() - INTERVAL 1 DAY")
         conn.commit()
     finally:
         cur.close()
