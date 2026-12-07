@@ -1,0 +1,8 @@
+services:
+  api:
+    build: .
+    network_mode: host
+    environment:
+      - RBA_API_KEY=${RBA_API_KEY}
+    volumes:
+      - ~/.my.cnf:/root/.my.cnf:ro
