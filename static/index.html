@@ -275,7 +275,7 @@
 
         document.getElementById("store").addEventListener("change", drawHours);
         drawKpis(); drawChannels(); drawStores(); drawHours(); drawBoard();
-        setInterval(drawBoard, 10000);   // refresh the board every 10 seconds
+        setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); }, 10000);   // refresh the board every 10 seconds
     </script>
 </body>
 
