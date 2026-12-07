@@ -98,3 +98,11 @@ Interactive API docs are at `/docs` while the server runs.
 - Honest charts (starting the y-axis at zero)
 - Modelling an order's life as a state machine
 - Writing automated tests that check the database, not just the API response
+
+## Run with Docker
+
+1. Put your MySQL login in ~/.my.cnf under [client]: host=127.0.0.1, user, password, database=rba_ops
+2. Set your API key: export RBA_API_KEY=your-key
+3. Start: docker compose up --build -d
+4. Open http://localhost:8000 (API docs at /docs)
+5. Stop: docker compose down
