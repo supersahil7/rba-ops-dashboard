@@ -27,4 +27,4 @@ jobs:
           done
       - name: Write DB config
         run: printf "[client]\nhost=127.0.0.1\nuser=root\npassword=root\ndatabase=rba_ops\n" > ~/.my.cnf
-      - run: pytest -v
+      - run: python -m pytest -v
