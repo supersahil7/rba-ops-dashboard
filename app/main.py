@@ -17,6 +17,14 @@ def require_key(x_api_key: str | None = Header(default=None)):
 
 # ---------- helpers ----------
 def get_conn():
+    if os.environ.get("DB_HOST"):
+        return mysql.connector.connect(
+            host=os.environ["DB_HOST"],
+            port=int(os.environ.get("DB_PORT", 3306)),
+            user=os.environ["DB_USER"],
+            password=os.environ["DB_PASSWORD"],
+            database=os.environ["DB_NAME"],
+        )
     return mysql.connector.connect(option_files=os.path.expanduser("~/.my.cnf"))
 
 def run_query(sql, params=()):
