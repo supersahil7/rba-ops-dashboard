@@ -248,6 +248,22 @@ def advance_order(order_id: int):
 
 
 # ---------- CSV export ----------
+def order_details(start=None, end=None):
+    """One row per order (cancelled ones included, see status), newest first."""
+    df, dp = date_filter(start, end)
+    sql = f"""
+        SELECT o.order_id, s.name AS store, o.channel, o.status, o.created_at,
+               COALESCE(SUM(oi.quantity), 0) AS items,
+               COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS amount
+        FROM orders o
+        JOIN stores s            ON s.store_id = o.store_id
+        LEFT JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE 1=1{df}
+        GROUP BY o.order_id, s.name, o.channel, o.status, o.created_at
+        ORDER BY o.created_at DESC, o.order_id DESC
+    """
+    return run_query(sql, dp)
+
 # Each export reuses the report function above, so the CSV always matches the chart.
 EXPORTS = {
     "kpis":      lambda start, end, store_id, limit: [kpis(start, end)],
@@ -255,6 +271,7 @@ EXPORTS = {
     "stores":    lambda start, end, store_id, limit: store_ranking(start, end),
     "hours":     lambda start, end, store_id, limit: busiest_hours(store_id, start, end),
     "top-items": lambda start, end, store_id, limit: top_items(limit, start, end),
+    "orders":    lambda start, end, store_id, limit: order_details(start, end),
 }
 
 @app.get("/export/{report}.csv")
