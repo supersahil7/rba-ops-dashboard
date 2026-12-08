@@ -159,6 +159,14 @@
             <button onclick="setRange(7)">Last 7 days</button>
             <button onclick="setRange(30)">Last 30 days</button>
             <button onclick="setRange(null)">All time</button>
+            <select id="export-report">
+                <option value="kpis">KPIs summary</option>
+                <option value="channels">Revenue by channel</option>
+                <option value="stores">Store ranking</option>
+                <option value="hours">Orders by hour</option>
+                <option value="top-items">Top-selling items</option>
+            </select>
+            <button onclick="downloadCsv()">⬇ Download CSV</button>
             <span id="range-label">Showing all time</span>
         </div>
 
@@ -329,6 +337,16 @@
                 },
                 options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
             });
+        }
+
+        // downloads the chosen report as CSV, for the current date range
+        function downloadCsv() {
+            const report = document.getElementById("export-report").value;
+            const extra = {};
+            const store = document.getElementById("store").value;
+            if (report === "hours" && store) extra.store_id = store;   // same store as the chart
+            if (report === "top-items") extra.limit = 10;
+            window.location.href = "/export/" + report + ".csv" + qs(extra);
         }
 
         async function drawTop() {
