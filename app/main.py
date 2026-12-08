@@ -1,4 +1,5 @@
 import os
+from datetime import date, timedelta
 import threading
 import mysql.connector
 from mysql.connector import pooling, errors as mysql_errors
@@ -66,6 +67,20 @@ def run_query(sql, params=()):
     conn.close()
     return rows
 
+def date_filter(start, end, col="o.created_at"):
+    """Extra SQL + params for an optional date range. Both dates are inclusive.
+    No dates -> empty string, so the query is unchanged."""
+    if start and end and start > end:
+        raise HTTPException(status_code=400, detail="start must be on or before end")
+    sql, params = "", []
+    if start:
+        sql += f" AND {col} >= %s"
+        params.append(start)
+    if end:
+        sql += f" AND {col} < %s"          # < next day, so the whole end day counts
+        params.append(end + timedelta(days=1))
+    return sql, tuple(params)
+
 
 # ---------- request shapes ----------
 class OrderLine(BaseModel):
@@ -84,43 +99,46 @@ def health():
     return {"status": "ok"}
 
 @app.get("/reports/channels")
-def revenue_by_channel():
-    sql = """
+def revenue_by_channel(start: date | None = None, end: date | None = None):
+    df, dp = date_filter(start, end)
+    sql = f"""
         SELECT o.channel, COUNT(DISTINCT o.order_id) AS orders,
                SUM(oi.quantity * oi.unit_price) AS revenue
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.order_id
-        WHERE o.status <> 'CANCELLED'
+        WHERE o.status <> 'CANCELLED'{df}
         GROUP BY o.channel
         ORDER BY revenue DESC
     """
-    return run_query(sql)
+    return run_query(sql, dp)
 
 @app.get("/reports/hours")
-def busiest_hours(store_id: int | None = None):
-    sql = """
+def busiest_hours(store_id: int | None = None, start: date | None = None, end: date | None = None):
+    df, dp = date_filter(start, end, col="created_at")
+    sql = f"""
         SELECT HOUR(created_at) AS hour, COUNT(*) AS orders
         FROM orders
         WHERE status <> 'CANCELLED'
-          AND (%s IS NULL OR store_id = %s)
+          AND (%s IS NULL OR store_id = %s){df}
         GROUP BY HOUR(created_at)
         ORDER BY hour
     """
-    return run_query(sql, (store_id, store_id))
+    return run_query(sql, (store_id, store_id, *dp))
 
 @app.get("/reports/stores")
-def store_ranking():
-    sql = """
+def store_ranking(start: date | None = None, end: date | None = None):
+    df, dp = date_filter(start, end)
+    sql = f"""
         SELECT s.name AS store,
                SUM(oi.quantity * oi.unit_price) AS revenue,
                RANK() OVER (ORDER BY SUM(oi.quantity * oi.unit_price) DESC) AS store_rank
         FROM orders o
         JOIN stores s       ON s.store_id = o.store_id
         JOIN order_items oi ON oi.order_id = o.order_id
-        WHERE o.status <> 'CANCELLED'
+        WHERE o.status <> 'CANCELLED'{df}
         GROUP BY s.name
     """
-    return run_query(sql)
+    return run_query(sql, dp)
 
 @app.post("/orders", status_code=201, dependencies=[Depends(require_key)])
 def create_order(order: NewOrder):
@@ -160,8 +178,9 @@ def dashboard():
 
 # ---------- KPI cards ----------
 @app.get("/reports/kpis")
-def kpis():
-    sql = """
+def kpis(start: date | None = None, end: date | None = None):
+    df, dp = date_filter(start, end)
+    sql = f"""
         SELECT
           COUNT(DISTINCT o.order_id) AS total_orders,
           SUM(CASE WHEN o.status <> 'CANCELLED' THEN oi.quantity * oi.unit_price ELSE 0 END) AS revenue,
@@ -171,8 +190,9 @@ def kpis():
                 / COUNT(DISTINCT o.order_id), 1) AS cancel_rate_pct
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE 1=1{df}
     """
-    return run_query(sql)[0]
+    return run_query(sql, dp)[0]
 
 
 # ---------- order status board ----------

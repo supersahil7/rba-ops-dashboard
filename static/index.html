@@ -114,6 +114,35 @@
         select {
             padding: 4px;
         }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+
+        .filters input {
+            padding: 4px;
+        }
+
+        .filters button {
+            background: white;
+            color: #d62300;
+            border: 1px solid #d62300;
+        }
+
+        #range-label {
+            color: #666;
+            margin-left: auto;
+        }
+
+        #range-label.error {
+            color: #c62828;
+            font-weight: 600;
+        }
     </style>
 </head>
 
@@ -122,6 +151,17 @@
         <h1>🍔 RBA Ops Dashboard</h1>
     </header>
     <main>
+        <!-- Date range filter -->
+        <div class="card filters">
+            <label>From <input type="date" id="from"></label>
+            <label>To <input type="date" id="to"></label>
+            <button onclick="setRange(1)">Today</button>
+            <button onclick="setRange(7)">Last 7 days</button>
+            <button onclick="setRange(30)">Last 30 days</button>
+            <button onclick="setRange(null)">All time</button>
+            <span id="range-label">Showing all time</span>
+        </div>
+
         <!-- KPI cards -->
         <div class="kpis">
             <div class="card">
@@ -186,24 +226,69 @@
 
     <script>
         const inr = n => "₹" + Number(n).toLocaleString("en-IN");
-        let hoursChart;
+        let hoursChart, channelsChart, storesChart;
+
+        // builds "?start=...&end=..." from the date boxes (plus any extra params)
+        function qs(extra = {}) {
+            const p = new URLSearchParams(extra);
+            const s = document.getElementById("from").value;
+            const e = document.getElementById("to").value;
+            if (s) p.set("start", s);
+            if (e) p.set("end", e);
+            const str = p.toString();
+            return str ? "?" + str : "";
+        }
+
+        // local date as YYYY-MM-DD
+        function ymd(d) {
+            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
+        // quick buttons: last N days including today; null = all time
+        function setRange(days) {
+            const from = document.getElementById("from"), to = document.getElementById("to");
+            if (days === null) {
+                from.value = ""; to.value = "";
+            } else {
+                const end = new Date(), start = new Date();
+                start.setDate(end.getDate() - (days - 1));
+                from.value = ymd(start); to.value = ymd(end);
+            }
+            refreshReports();
+        }
+
+        function refreshReports() {
+            const s = document.getElementById("from").value;
+            const e = document.getElementById("to").value;
+            const label = document.getElementById("range-label");
+            if (s && e && s > e) {
+                label.textContent = "Start date is after end date";
+                label.className = "error";
+                return;
+            }
+            label.className = "";
+            label.textContent = (s || e) ? `Showing ${s || "the beginning"} to ${e || "today"}` : "Showing all time";
+            drawKpis(); drawChannels(); drawStores(); drawHours();
+        }
 
         async function getJSON(url) {
             const res = await fetch(url);
+            if (!res.ok) throw new Error(url + " -> " + res.status);
             return res.json();
         }
 
         async function drawKpis() {
-            const k = await getJSON("/reports/kpis");
-            document.getElementById("k-rev").textContent = inr(k.revenue);
+            const k = await getJSON("/reports/kpis" + qs());
+            document.getElementById("k-rev").textContent = inr(k.revenue ?? 0);
             document.getElementById("k-orders").textContent = Number(k.total_orders).toLocaleString("en-IN");
-            document.getElementById("k-avg").textContent = inr(k.avg_bill);
-            document.getElementById("k-cancel").textContent = k.cancel_rate_pct + "%";
+            document.getElementById("k-avg").textContent = inr(k.avg_bill ?? 0);
+            document.getElementById("k-cancel").textContent = (k.cancel_rate_pct ?? 0) + "%";
         }
 
         async function drawChannels() {
-            const data = await getJSON("/reports/channels");
-            new Chart(document.getElementById("channels"), {
+            const data = await getJSON("/reports/channels" + qs());
+            if (channelsChart) channelsChart.destroy();
+            channelsChart = new Chart(document.getElementById("channels"), {
                 type: "bar",
                 data: {
                     labels: data.map(r => r.channel),
@@ -214,8 +299,9 @@
         }
 
         async function drawStores() {
-            const data = await getJSON("/reports/stores");
-            new Chart(document.getElementById("stores"), {
+            const data = await getJSON("/reports/stores" + qs());
+            if (storesChart) storesChart.destroy();
+            storesChart = new Chart(document.getElementById("stores"), {
                 type: "bar",
                 data: {
                     labels: data.map(r => "#" + r.store_rank + " " + r.store),
@@ -227,7 +313,7 @@
 
         async function drawHours() {
             const id = document.getElementById("store").value;
-            const data = await getJSON("/reports/hours" + (id ? "?store_id=" + id : ""));
+            const data = await getJSON("/reports/hours" + qs(id ? { store_id: id } : {}));
             if (hoursChart) hoursChart.destroy();
             hoursChart = new Chart(document.getElementById("hours"), {
                 type: "line",
@@ -274,6 +360,8 @@
         }
 
         document.getElementById("store").addEventListener("change", drawHours);
+        document.getElementById("from").addEventListener("change", refreshReports);
+        document.getElementById("to").addEventListener("change", refreshReports);
         drawKpis(); drawChannels(); drawStores(); drawHours(); drawBoard();
         setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); }, 10000);   // refresh the board every 10 seconds
     </script>
