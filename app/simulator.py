@@ -4,6 +4,7 @@ NEXT = {"PLACED": "PREPARING", "PREPARING": "READY", "READY": "COMPLETED"}
 CHANNELS = ["POS", "APP", "KIOSK", "QR_DINEIN"]
 MAX_ACTIVE = 25      # never more than this many open orders
 INTERVAL = 30        # seconds between ticks
+CANCEL_RATE = 0.05   # share of new orders that get cancelled before prep
 
 def tick(get_conn):
     conn = get_conn()
@@ -12,8 +13,13 @@ def tick(get_conn):
         cur.execute("SELECT order_id, status FROM orders WHERE status IN ('PLACED','PREPARING','READY')")
         active = cur.fetchall()
         # move up to 3 random open orders one step forward
+        # (a PLACED order is sometimes cancelled instead, like a real customer backing out)
         for oid, st in random.sample(active, min(3, len(active))):
-            cur.execute("UPDATE orders SET status=%s WHERE order_id=%s", (NEXT[st], oid))
+            if st == "PLACED" and random.random() < CANCEL_RATE:
+                new_st = "CANCELLED"
+            else:
+                new_st = NEXT[st]
+            cur.execute("UPDATE orders SET status=%s WHERE order_id=%s", (new_st, oid))
         # place one new order, unless the board is already full
         if len(active) < MAX_ACTIVE:
             cur.execute("SELECT DISTINCT store_id FROM orders")
