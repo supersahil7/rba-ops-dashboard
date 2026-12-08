@@ -1,52 +1,55 @@
 # RBA Ops Dashboard
 
-![tests](https://github.com/supersahil7/rba-ops-dashboard/actions/workflows/tests.yml/badge.svg)
+[![tests](https://github.com/supersahil7/rba-ops-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/supersahil7/rba-ops-dashboard/actions/workflows/tests.yml)
 
-A small, end-to-end operations dashboard for a multi-store quick-service restaurant chain (5 Mumbai stores). It covers order capture, sales reporting and a live chart dashboard.
+An end-to-end operations dashboard for a multi-store quick-service restaurant chain (5 Mumbai stores): order capture, a live order board, sales reporting, CSV exports and a machine-learning revenue forecast.
 
-**Stack:** MySQL 8 · Python 3 · FastAPI · Chart.js
+**Live demo:** https://rba-ops-dashboard.onrender.com (free tier, so the first load can take ~30 seconds while it wakes up)
 
 ![Dashboard](docs/dashboard.png)
 
-![Live order board](docs/order-board.png)
+![Revenue forecast](docs/forecast.png)
 
-## What it does
+> **About the data:** everything here is synthetic. About 3,000 seed orders (Nov 2026), ~3 months of generated history, and a simulator that places and progresses orders around the clock. No real restaurant or customer data is used.
 
-- **Database:** a normalised schema (stores, menu items, orders, order lines) with primary keys, foreign keys, UNIQUE, CHECK and ENUM constraints, plus an index for time-based queries.
-- **Data:** a pure-SQL generator (recursive CTE) that creates about 3,000 orders for a month, with realistic lunch (12 to 2 PM) and dinner (7 to 9 PM) rush hours and busier flagship stores.
-- **Reports:** revenue by channel, best sellers, busiest hours, store ranking and top item per store, using joins, aggregates and window functions (`RANK`, `PARTITION BY`).
-- **Safe order placement:** each order is written in a transaction. If any line fails (bad quantity, unknown item), the whole order is rolled back.
-- **REST API (FastAPI):** report endpoints and `POST /orders`, with request validation (Pydantic) and parameterised queries to block SQL injection.
-- **Order status flow:** orders move PLACED → PREPARING → READY → COMPLETED through a small state machine (`PATCH /orders/{id}/advance`).
-- **Dashboard:** KPI cards (revenue, orders, average bill, cancellation rate), charts with a store filter, and a live order board that refreshes every 10 seconds.
-- **Automated tests:** a pytest suite covering the reports, validation and transaction rollback.
+## Features
+
+- **KPI cards:** revenue, orders, average bill and cancellation rate (cancelled orders are excluded from revenue).
+- **Date range filter:** From/To pickers plus Today / Last 7 days / Last 30 days / All time. Every KPI, chart and export follows the range; with no range picked, results are all-time.
+- **Charts:** revenue by channel, store ranking (window function `RANK()`), orders by hour with a store picker, and top-selling menu items.
+- **CSV exports:** download any report, or every order (store, channel, status, time, items, amount), for the selected date range.
+- **Live order board:** open orders refresh every 10 seconds; staff can move an order PLACED → PREPARING → READY → COMPLETED (protected by an API key).
+- **Order simulator:** a background thread places a new order and advances a few open ones every 30 seconds, cancels ~5% like real customers, and copies real seed baskets so order values stay realistic. Simulator orders are kept for 90 days.
+- **Revenue forecast (scikit-learn):** a Ridge regression model forecasts the next 14 days of revenue and is compared against a simple baseline (average of the same weekday over the last 4 weeks). Both are scored honestly on the last 14 days, which the models never saw during training, using MAE (average rupees off per day). At the time of writing the ML model is **4.7% better**: off by about ₹7,143 a day vs ₹7,496 for the baseline.
+- **Safe order placement:** `POST /orders` validates input with Pydantic and writes each order in a transaction, so a bad line rolls back the whole order.
+- **Connection pool:** database connections are reused (mysql-connector pooling) instead of opening a new TLS connection per request.
+- **Automated tests + CI:** a pytest suite runs against a real MySQL 8 database on every push via GitHub Actions; only green builds get merged to `main`.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Database | TiDB Cloud Serverless (MySQL-compatible, TLS) in production, MySQL 8 in CI |
+| Backend | Python 3.12, FastAPI, Pydantic, mysql-connector-python (pooling) |
+| ML | scikit-learn (Ridge regression, StandardScaler pipeline) |
+| Frontend | Plain HTML/JS, Chart.js |
+| DevOps | Docker, GitHub Actions (pytest), Render (auto-deploy from `main`) |
 
 ## Architecture
 
 ```
-Browser (Chart.js)  →  FastAPI (app/main.py)  →  MySQL (rba_ops)
+Browser (Chart.js dashboard)
+     |  fetch JSON / CSV
+     v
+FastAPI app on Render (Docker)  <-- background order simulator (every 30 s)
+     |  pooled TLS connections
+     v
+TiDB Cloud Serverless (MySQL-compatible)
+
+GitHub: push -> Actions runs pytest against MySQL 8 -> merge to main -> Render auto-deploys
 ```
 
-## Project structure
-
-```
-db/
-  01_schema.sql          tables and constraints
-  02_seed_small.sql      small hand-written sample data
-  03_seed_bulk.sql       random generated orders
-  04_seed_realistic.sql  ~3,000 orders with rush-hour patterns
-  queries/               reports, constraint tests, transaction examples
-app/
-  main.py                FastAPI app (API + dashboard route)
-  place_order.py         transaction example in plain Python
-  db_test.py             connection check
-static/
-  index.html             dashboard page
-tests/
-  test_api.py            pytest suite
-docs/
-  dashboard.png, order-board.png   screenshots
-```
+Every order has a `source`: `live` (seed and real API orders), `sim` (simulator) or `backfill` (generated history). The simulator only ever prunes its own orders, so history used by the forecast is never deleted.
 
 ## API endpoints
 
@@ -54,23 +57,42 @@ docs/
 |---|---|---|
 | GET | `/` | Dashboard page |
 | GET | `/health` | Health check |
-| GET | `/reports/channels` | Revenue and order count by channel |
-| GET | `/reports/hours?store_id=` | Orders per hour, optionally for one store |
-| GET | `/reports/stores` | Store revenue ranking |
-| GET | `/reports/kpis` | Revenue, orders, average bill, cancellation rate |
-| GET | `/orders/active` | Open orders for the order board |
-| PATCH | `/orders/{id}/advance` | Move an order to its next status |
-| POST | `/orders` | Place an order (validated, transactional) |
+| GET | `/reports/kpis?start=&end=` | Revenue, orders, average bill, cancellation rate |
+| GET | `/reports/channels?start=&end=` | Revenue and orders by channel |
+| GET | `/reports/stores?start=&end=` | Store revenue ranking |
+| GET | `/reports/hours?store_id=&start=&end=` | Orders per hour, optionally for one store |
+| GET | `/reports/top-items?limit=10&start=&end=` | Best-selling menu items (units and revenue) |
+| GET | `/reports/forecast?days=14` | Revenue history, ML + baseline forecast, holdout MAE |
+| GET | `/export/{report}.csv?start=&end=` | CSV for `kpis`, `channels`, `stores`, `hours`, `top-items` or `orders` |
+| GET | `/orders/active` | Open orders for the live board |
+| PATCH | `/orders/{id}/advance` | Move an order to its next status (needs `X-API-Key`) |
+| POST | `/orders` | Place an order: validated and transactional (needs `X-API-Key`) |
 
-Interactive API docs are at `/docs` while the server runs.
+`start` and `end` are optional dates (`YYYY-MM-DD`, both inclusive). Interactive API docs are at `/docs`.
+
+## Project structure
+
+```
+app/
+  main.py          FastAPI app: reports, exports, forecast endpoint, order flow, dashboard route
+  simulator.py     background order simulator (runs when SIMULATOR=1)
+  forecast.py      scikit-learn model + weekday baseline + holdout scoring
+  backfill.py      one-off script that generates realistic past orders
+db/
+  01_schema.sql ... 04_seed_realistic.sql   schema and seed data
+  05_add_source.sql                        order source column (live / sim / backfill)
+static/index.html  dashboard page (Chart.js)
+tests/             pytest suite (reports, date filter, exports, forecast, simulator, backfill)
+.github/workflows/tests.yml   CI: MySQL 8 service + pytest
+```
 
 ## Run it locally
 
-1. Create a MySQL database and user, then load the schema and data:
+1. Create a MySQL database and load the schema and data:
    ```
-   mysql -u <user> -p rba_ops < db/01_schema.sql
-   mysql -u <user> -p rba_ops < db/02_seed_small.sql
-   mysql -u <user> -p rba_ops < db/04_seed_realistic.sql
+   for f in db/01_schema.sql db/02_seed_small.sql db/03_seed_bulk.sql db/04_seed_realistic.sql db/05_add_source.sql; do
+     mysql -u <user> -p rba_ops < "$f"
+   done
    ```
 2. Put your login in `~/.my.cnf` (never in the code):
    ```
@@ -79,16 +101,44 @@ Interactive API docs are at `/docs` while the server runs.
    password=<password>
    database=rba_ops
    ```
-3. Install and start:
+3. Install and start (add `SIMULATOR=1` to run the order simulator):
    ```
    pip install -r requirements.txt
-   uvicorn app.main:app --reload
+   RBA_API_KEY=dev-key uvicorn app.main:app --reload
    ```
 4. Open http://127.0.0.1:8000/
-5. Run the tests:
+5. Optional: generate ~3 months of history for the forecast:
    ```
-   python -m pytest -v
+   python -m app.backfill --cnf ~/.my.cnf --top-up --dry-run   # preview
+   python -m app.backfill --cnf ~/.my.cnf --top-up             # write
    ```
+
+## Run with Docker
+
+```
+docker build -t rba-ops-dashboard .
+docker run -p 8000:8000 \
+  -e DB_HOST=... -e DB_PORT=4000 -e DB_USER=... -e DB_PASSWORD=... -e DB_NAME=rba_ops \
+  -e RBA_API_KEY=... -e SIMULATOR=1 \
+  rba-ops-dashboard
+```
+
+Environment variables (the same ones are set on Render):
+
+| Variable | Purpose |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Database connection (without `DB_HOST`, the app reads `~/.my.cnf`) |
+| `RBA_API_KEY` | Key required for placing and advancing orders |
+| `SIMULATOR` | `1` to run the background order simulator |
+| `DB_POOL_SIZE` | Optional, connection pool size (default 10) |
+
+## Tests
+
+```
+python -m pytest -v
+```
+
+The suite needs a database loaded as in step 1. In CI, GitHub Actions starts a MySQL 8 service, loads the SQL files and runs the same command on every push and pull request.
 
 ## What I learned
 
@@ -96,15 +146,10 @@ Interactive API docs are at `/docs` while the server runs.
 - Choosing which rows should count (excluding cancelled orders from revenue)
 - Why `COUNT(DISTINCT ...)` is needed after a join
 - Transactions and rollback, in SQL and in Python
-- Catching silent bugs (an insert that affects 0 rows is not an error)
-- Honest charts (starting the y-axis at zero)
-- Modelling an order's life as a state machine
+- Optional filters with parameterised SQL (no string-pasted user input)
+- Connection pooling and why per-request TLS handshakes are slow
+- Feature branches with CI as a gate before merging to production
+- Safe schema changes on a live database (add the column first, deploy code second)
+- Generating realistic synthetic data, and checking it against the real distribution
+- Evaluating an ML model honestly: holdout data and a simple baseline to beat
 - Writing automated tests that check the database, not just the API response
-
-## Run with Docker
-
-1. Put your MySQL login in ~/.my.cnf under [client]: host=127.0.0.1, user, password, database=rba_ops
-2. Set your API key: export RBA_API_KEY=your-key
-3. Start: docker compose up --build -d
-4. Open http://localhost:8000 (API docs at /docs)
-5. Stop: docker compose down
