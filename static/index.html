@@ -220,6 +220,13 @@
             <canvas id="top-items" height="110"></canvas>
         </div>
 
+        <!-- Revenue forecast -->
+        <div class="card" style="margin-bottom:24px">
+            <h2>Revenue forecast (next 14 days)</h2>
+            <canvas id="forecast" height="90"></canvas>
+            <p id="forecast-note" style="font-size:13px;color:#666;margin:8px 0 0"></p>
+        </div>
+
         <!-- Order status board -->
         <div class="card">
             <h2>Live order board</h2>
@@ -241,7 +248,7 @@
 
     <script>
         const inr = n => "₹" + Number(n).toLocaleString("en-IN");
-        let hoursChart, channelsChart, storesChart, topChart;
+        let hoursChart, channelsChart, storesChart, topChart, forecastChart;
 
         // builds "?start=...&end=..." from the date boxes (plus any extra params)
         function qs(extra = {}) {
@@ -369,6 +376,35 @@
             });
         }
 
+        async function drawForecast() {
+            const f = await getJSON("/reports/forecast?days=14");
+            const note = document.getElementById("forecast-note");
+            if (forecastChart) forecastChart.destroy();
+            if (!f.forecast.length) { note.textContent = f.note; return; }
+            const hist = f.history, fut = f.forecast;
+            const pad = n => Array(n).fill(null);
+            const last = hist[hist.length - 1].revenue;          // join the forecast lines onto the last actual day
+            forecastChart = new Chart(document.getElementById("forecast"), {
+                type: "line",
+                data: {
+                    labels: hist.map(r => r.day).concat(fut.map(r => r.day)),
+                    datasets: [
+                        { label: "Actual", data: hist.map(r => r.revenue).concat(pad(fut.length)),
+                          borderColor: "#d62300", pointRadius: 0 },
+                        { label: "ML forecast", data: pad(hist.length - 1).concat([last], fut.map(r => r.model)),
+                          borderColor: "#ff8732", borderDash: [6, 4], pointRadius: 0 },
+                        { label: "Weekday average", data: pad(hist.length - 1).concat([last], fut.map(r => r.baseline)),
+                          borderColor: "#999", borderDash: [2, 3], pointRadius: 0 }
+                    ]
+                },
+                options: { interaction: { mode: "index", intersect: false }, scales: { y: { beginAtZero: true } } }
+            });
+            const e = f.evaluation;
+            note.textContent = `Tested on the last ${e.holdout_days} days: the ML model was off by ${inr(Math.round(e.model_mae))} a day on average, ` +
+                `vs ${inr(Math.round(e.baseline_mae))} for the weekday average (${Math.abs(e.improvement_pct)}% ${e.improvement_pct >= 0 ? "better" : "worse"}). ` +
+                `Expected revenue for the next 14 days: ${inr(Math.round(f.next_total_model))}.`;
+        }
+
         async function drawBoard() {
             const rows = await getJSON("/orders/active");
             document.getElementById("board").innerHTML = rows.map(o => `
@@ -406,7 +442,8 @@
         document.getElementById("store").addEventListener("change", drawHours);
         document.getElementById("from").addEventListener("change", refreshReports);
         document.getElementById("to").addEventListener("change", refreshReports);
-        drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); drawBoard();
+        setInterval(drawForecast, 5 * 60 * 1000);   // the forecast changes slowly: refresh every 5 minutes
+        drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); drawForecast(); drawBoard();
         setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); }, 10000);   // refresh the board every 10 seconds
     </script>
 </body>

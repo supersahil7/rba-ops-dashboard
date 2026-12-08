@@ -1,4 +1,5 @@
 import os
+import time
 from datetime import date, timedelta
 import threading
 import mysql.connector
@@ -194,6 +195,31 @@ def top_items(limit: int = Query(10, ge=1, le=50), start: date | None = None, en
         LIMIT %s
     """
     return run_query(sql, (*dp, limit))
+
+
+# ---------- revenue forecast ----------
+from app.forecast import run_forecast
+
+_forecast_cache = {}    # (days, date) -> (time computed, result); the forecast only needs a refresh every few minutes
+
+@app.get("/reports/forecast")
+def revenue_forecast(days: int = Query(14, ge=1, le=28)):
+    key = (days, date.today())
+    hit = _forecast_cache.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    rows = run_query("""
+        SELECT DATE(o.created_at) AS day, SUM(oi.quantity * oi.unit_price) AS revenue
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE o.status <> 'CANCELLED' AND o.created_at < CURDATE()
+        GROUP BY DATE(o.created_at)
+        ORDER BY day
+    """)
+    result = run_forecast([(r["day"], r["revenue"]) for r in rows], date.today(), days)
+    _forecast_cache.clear()
+    _forecast_cache[key] = (time.time(), result)
+    return result
 
 
 # ---------- KPI cards ----------
