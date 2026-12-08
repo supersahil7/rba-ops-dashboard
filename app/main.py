@@ -4,7 +4,7 @@ import threading
 import mysql.connector
 from mysql.connector import pooling, errors as mysql_errors
 from mysql.connector.optionfiles import read_option_files
-from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi import FastAPI, HTTPException, Header, Depends, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -174,6 +174,25 @@ def create_order(order: NewOrder):
 @app.get("/")
 def dashboard():
     return FileResponse("static/index.html")
+
+
+# ---------- top-selling items ----------
+@app.get("/reports/top-items")
+def top_items(limit: int = Query(10, ge=1, le=50), start: date | None = None, end: date | None = None):
+    df, dp = date_filter(start, end)
+    sql = f"""
+        SELECT m.name AS item,
+               SUM(oi.quantity) AS qty_sold,
+               SUM(oi.quantity * oi.unit_price) AS revenue
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.order_id
+        JOIN menu_items m   ON m.item_id = oi.item_id
+        WHERE o.status <> 'CANCELLED'{df}
+        GROUP BY m.item_id, m.name
+        ORDER BY qty_sold DESC, revenue DESC
+        LIMIT %s
+    """
+    return run_query(sql, (*dp, limit))
 
 
 # ---------- KPI cards ----------
