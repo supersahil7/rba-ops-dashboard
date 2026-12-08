@@ -27,13 +27,22 @@ def tick(get_conn):
             stores = [r[0] for r in cur.fetchall()]
             cur.execute("SELECT item_id FROM menu_items")
             items = [r[0] for r in cur.fetchall()]
+            # copy the basket (items + quantities) of a random seed order, so order values match the seed
+            cur.execute("SELECT order_id FROM orders WHERE source = 'live' ORDER BY RAND() LIMIT 1")
+            row = cur.fetchone()
+            basket = []
+            if row:
+                cur.execute("SELECT item_id, quantity FROM order_items WHERE order_id = %s", (row[0],))
+                basket = [(i, q) for i, q in cur.fetchall() if i in items]
+            if not basket:   # no seed orders: fall back to a random basket
+                basket = [(i, random.randint(1, 3)) for i in random.sample(items, random.randint(1, min(3, len(items))))]
             cur.execute("INSERT INTO orders (store_id, channel, status, source) VALUES (%s, %s, 'PLACED', 'sim')",
                         (random.choice(stores), random.choice(CHANNELS)))
             oid = cur.lastrowid
-            for item in random.sample(items, random.randint(1, min(3, len(items)))):
+            for item, qty in basket:
                 cur.execute("""INSERT INTO order_items (order_id, item_id, quantity, unit_price)
                                SELECT %s, item_id, %s, item_price FROM menu_items WHERE item_id=%s""",
-                            (oid, random.randint(1, 3), item))
+                            (oid, qty, item))
         # keep the last KEEP_DAYS of simulator orders; seed, backfill and real orders are never pruned
         cur.execute("""DELETE oi FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
                        WHERE o.source = 'sim' AND o.created_at < NOW() - INTERVAL %s DAY""", (KEEP_DAYS,))
