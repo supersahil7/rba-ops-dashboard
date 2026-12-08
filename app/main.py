@@ -5,7 +5,8 @@ import mysql.connector
 from mysql.connector import pooling, errors as mysql_errors
 from mysql.connector.optionfiles import read_option_files
 from fastapi import FastAPI, HTTPException, Header, Depends, Query
-from fastapi.responses import FileResponse
+import csv, io
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="RBA Ops Dashboard API")
@@ -244,6 +245,35 @@ def advance_order(order_id: int):
     cur.close()
     conn.close()
     return {"order_id": order_id, "from": current, "to": new}
+
+
+# ---------- CSV export ----------
+# Each export reuses the report function above, so the CSV always matches the chart.
+EXPORTS = {
+    "kpis":      lambda start, end, store_id, limit: [kpis(start, end)],
+    "channels":  lambda start, end, store_id, limit: revenue_by_channel(start, end),
+    "stores":    lambda start, end, store_id, limit: store_ranking(start, end),
+    "hours":     lambda start, end, store_id, limit: busiest_hours(store_id, start, end),
+    "top-items": lambda start, end, store_id, limit: top_items(limit, start, end),
+}
+
+@app.get("/export/{report}.csv")
+def export_csv(report: str, start: date | None = None, end: date | None = None,
+               store_id: int | None = None, limit: int = Query(10, ge=1, le=50)):
+    if report not in EXPORTS:
+        raise HTTPException(status_code=404, detail=f"Unknown report. Try one of: {', '.join(EXPORTS)}")
+    rows = EXPORTS[report](start, end, store_id, limit)
+    buf = io.StringIO()
+    if rows:
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    when = f"{start or 'start'}_to_{end or 'today'}" if (start or end) else "all_time"
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="rba_{report}_{when}.csv"'},
+    )
 
 
 # ---------- demo order simulator (only runs when SIMULATOR=1) ----------
