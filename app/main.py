@@ -1,5 +1,8 @@
 import os
+import threading
 import mysql.connector
+from mysql.connector import pooling, errors as mysql_errors
+from mysql.connector.optionfiles import read_option_files
 from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -16,16 +19,43 @@ def require_key(x_api_key: str | None = Header(default=None)):
 
 
 # ---------- helpers ----------
-def get_conn():
+POOL_SIZE = int(os.environ.get("DB_POOL_SIZE", 10))
+_pool = None
+_pool_lock = threading.Lock()
+
+def _db_config():
+    """Same settings as before: env vars on Render, ~/.my.cnf locally and in CI."""
     if os.environ.get("DB_HOST"):
-        return mysql.connector.connect(
+        return dict(
             host=os.environ["DB_HOST"],
             port=int(os.environ.get("DB_PORT", 3306)),
             user=os.environ["DB_USER"],
             password=os.environ["DB_PASSWORD"],
             database=os.environ["DB_NAME"],
         )
-    return mysql.connector.connect(option_files=os.path.expanduser("~/.my.cnf"))
+    return read_option_files(option_files=os.path.expanduser("~/.my.cnf"))
+
+def _get_pool():
+    """Create the pool once, the first time it's needed (thread-safe)."""
+    global _pool
+    if _pool is None:
+        with _pool_lock:
+            if _pool is None:
+                _pool = pooling.MySQLConnectionPool(
+                    pool_name="rba_pool",
+                    pool_size=POOL_SIZE,
+                    pool_reset_session=True,
+                    **_db_config(),
+                )
+    return _pool
+
+def get_conn():
+    """Borrow a connection from the pool. conn.close() gives it back."""
+    try:
+        return _get_pool().get_connection()
+    except mysql_errors.PoolError:
+        # all pooled connections are busy: use a one-off connection instead
+        return mysql.connector.connect(**_db_config())
 
 def run_query(sql, params=()):
     conn = get_conn()
