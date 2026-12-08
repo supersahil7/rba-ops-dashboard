@@ -22,7 +22,7 @@ jobs:
       - name: Load database
         run: |
           mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS rba_ops"
-          for f in db/01_schema.sql db/02_seed_small.sql db/03_seed_bulk.sql db/04_seed_realistic.sql; do
+          for f in db/01_schema.sql db/02_seed_small.sql db/03_seed_bulk.sql db/04_seed_realistic.sql db/05_add_source.sql; do
             echo "Loading $f"; mysql -h127.0.0.1 -uroot -proot rba_ops < "$f"
           done
       - name: Write DB config
