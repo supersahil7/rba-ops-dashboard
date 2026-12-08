@@ -205,6 +205,12 @@
             <canvas id="hours" height="80"></canvas>
         </div>
 
+        <!-- Top-selling items -->
+        <div class="card" style="margin-bottom:24px">
+            <h2>Top-selling items</h2>
+            <canvas id="top-items" height="110"></canvas>
+        </div>
+
         <!-- Order status board -->
         <div class="card">
             <h2>Live order board</h2>
@@ -226,7 +232,7 @@
 
     <script>
         const inr = n => "₹" + Number(n).toLocaleString("en-IN");
-        let hoursChart, channelsChart, storesChart;
+        let hoursChart, channelsChart, storesChart, topChart;
 
         // builds "?start=...&end=..." from the date boxes (plus any extra params)
         function qs(extra = {}) {
@@ -268,7 +274,7 @@
             }
             label.className = "";
             label.textContent = (s || e) ? `Showing ${s || "the beginning"} to ${e || "today"}` : "Showing all time";
-            drawKpis(); drawChannels(); drawStores(); drawHours();
+            drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop();
         }
 
         async function getJSON(url) {
@@ -325,6 +331,25 @@
             });
         }
 
+        async function drawTop() {
+            const data = await getJSON("/reports/top-items" + qs({ limit: 10 }));
+            if (topChart) topChart.destroy();
+            topChart = new Chart(document.getElementById("top-items"), {
+                type: "bar",
+                data: {
+                    labels: data.map(r => r.item),
+                    datasets: [{ label: "Units sold", data: data.map(r => r.qty_sold), backgroundColor: "#ff8732" }]
+                },
+                options: {
+                    indexAxis: "y",
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { afterLabel: c => "Revenue: " + inr(data[c.dataIndex].revenue) } }
+                    }
+                }
+            });
+        }
+
         async function drawBoard() {
             const rows = await getJSON("/orders/active");
             document.getElementById("board").innerHTML = rows.map(o => `
@@ -362,8 +387,8 @@
         document.getElementById("store").addEventListener("change", drawHours);
         document.getElementById("from").addEventListener("change", refreshReports);
         document.getElementById("to").addEventListener("change", refreshReports);
-        drawKpis(); drawChannels(); drawStores(); drawHours(); drawBoard();
-        setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); }, 10000);   // refresh the board every 10 seconds
+        drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); drawBoard();
+        setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); }, 10000);   // refresh the board every 10 seconds
     </script>
 </body>
 
