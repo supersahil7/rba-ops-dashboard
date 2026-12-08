@@ -10,8 +10,6 @@ An end-to-end operations dashboard for a multi-store quick-service restaurant ch
 
 ![Revenue forecast](docs/forecast.png)
 
-![Live order board](docs/order-board.png)
-
 > **About the data:** everything here is synthetic. About 3,000 seed orders (Nov 2026), ~3 months of generated history, and a simulator that places and progresses orders around the clock. No real restaurant or customer data is used.
 
 ## Features
