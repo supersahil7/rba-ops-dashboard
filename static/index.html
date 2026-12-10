@@ -427,10 +427,10 @@
         data: {
           labels: hist.map(r => r.day).concat(fut.map(r => r.day)),
           datasets: [
-            { label: "Actual", data: hist.map(r => r.revenue).concat(pad(fut.length)),
+            { label: "Actual", data: hist.map(r => r.outlier ? null : r.revenue).concat(pad(fut.length)),  // gap at unusual days
               borderColor: "#d62300", pointRadius: 0 },
             { label: "Unusual day (left out of training)",
-              data: hist.map(r => r.outlier ? Math.min(r.revenue, yMax) : null).concat(pad(fut.length)),
+              data: hist.map(r => r.outlier ? Math.min(r.revenue, yMax * 0.96) : null).concat(pad(fut.length)),  // capped just under the top edge
               showLine: false, pointStyle: "triangle", pointRadius: 7, borderColor: "#7b1fa2", backgroundColor: "#7b1fa2" },
             { label: "ML forecast", data: pad(hist.length - 1).concat([last], fut.map(r => r.model)),
               borderColor: "#ff8732", borderDash: [6, 4], pointRadius: 0 },
