@@ -12,6 +12,8 @@ An end-to-end operations dashboard for a multi-store quick-service restaurant ch
 
 > **About the data:** everything here is synthetic. About 3,000 seed orders (Nov 2026), ~3 months of generated history, and a simulator that places and progresses orders around the clock. No real restaurant or customer data is used.
 
+> **Not affiliated:** this is a portfolio project. It is not affiliated with, endorsed by or connected to Restaurant Brands Asia Ltd or Burger King; store names and menu items are only there to make the demo realistic.
+
 ## Features
 
 - **KPI cards:** revenue, orders, average bill and cancellation rate (cancelled orders are excluded from revenue).
@@ -20,7 +22,7 @@ An end-to-end operations dashboard for a multi-store quick-service restaurant ch
 - **CSV exports:** download any report, or every order (store, channel, status, time, items, amount), for the selected date range.
 - **Live order board:** open orders refresh every 10 seconds; staff can move an order PLACED → PREPARING → READY → COMPLETED (protected by an API key).
 - **Order simulator:** a background thread places a new order and advances a few open ones every 30 seconds, cancels ~5% like real customers, and copies real seed baskets so order values stay realistic. Simulator orders are kept for 90 days.
-- **Revenue forecast (scikit-learn):** a Ridge regression model forecasts the next 14 days of revenue and is compared against a simple baseline (average of the same weekday over the last 4 weeks). Both are scored honestly on the last 14 days, which the models never saw during training, using MAE (average rupees off per day). At the time of writing the ML model is **4.7% better**: off by about ₹7,143 a day vs ₹7,496 for the baseline.
+- **Revenue forecast (scikit-learn):** a Ridge regression model forecasts the next 14 days of revenue and is compared against a simple baseline (average of the same weekday over the last 4 weeks). Both are scored honestly on the last 14 days, which the models never saw during training, using MAE (average rupees off per day). Unusual days (such as a simulator bug, or the free server being asleep) are flagged by comparing each day with the same weekday in nearby weeks; they are replaced by a normal value for training and left out of the score. The live scores are shown under the chart.
 - **Safe order placement:** `POST /orders` validates input with Pydantic and writes each order in a transaction, so a bad line rolls back the whole order.
 - **Connection pool:** database connections are reused (mysql-connector pooling) instead of opening a new TLS connection per request.
 - **Automated tests + CI:** a pytest suite runs against a real MySQL 8 database on every push via GitHub Actions; only green builds get merged to `main`.
@@ -33,7 +35,7 @@ An end-to-end operations dashboard for a multi-store quick-service restaurant ch
 | Backend | Python 3.12, FastAPI, Pydantic, mysql-connector-python (pooling) |
 | ML | scikit-learn (Ridge regression, StandardScaler pipeline) |
 | Frontend | Plain HTML/JS, Chart.js |
-| DevOps | Docker, GitHub Actions (pytest), Render (auto-deploy from `main`) |
+| DevOps | Docker, GitHub Actions (pytest + keep-alive ping), Render (auto-deploy from `main`) |
 
 ## Architecture
 
@@ -57,6 +59,7 @@ Every order has a `source`: `live` (seed and real API orders), `sim` (simulator)
 |---|---|---|
 | GET | `/` | Dashboard page |
 | GET | `/health` | Health check |
+| GET | `/stores` | Store IDs and names (store picker and order board) |
 | GET | `/reports/kpis?start=&end=` | Revenue, orders, average bill, cancellation rate |
 | GET | `/reports/channels?start=&end=` | Revenue and orders by channel |
 | GET | `/reports/stores?start=&end=` | Store revenue ranking |
@@ -84,6 +87,7 @@ db/
 static/index.html  dashboard page (Chart.js)
 tests/             pytest suite (reports, date filter, exports, forecast, simulator, backfill)
 .github/workflows/tests.yml   CI: MySQL 8 service + pytest
+.github/workflows/keep-alive.yml   pings /health every 10 minutes so the free server stays awake
 ```
 
 ## Run it locally
@@ -152,4 +156,9 @@ The suite needs a database loaded as in step 1. In CI, GitHub Actions starts a M
 - Safe schema changes on a live database (add the column first, deploy code second)
 - Generating realistic synthetic data, and checking it against the real distribution
 - Evaluating an ML model honestly: holdout data and a simple baseline to beat
+- Cleaning time-series data before training: flagging unusual days instead of letting them skew the model
 - Writing automated tests that check the database, not just the API response
+
+## License
+
+MIT, see [LICENSE](LICENSE).
