@@ -2,450 +2,503 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <title>RBA Ops Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        body {
-            font-family: system-ui, sans-serif;
-            margin: 0;
-            background: #f5f5f7;
-            color: #222;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RBA Ops Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      background: #f5f5f7;
+      color: #222;
+    }
 
-        header {
-            background: #d62300;
-            color: white;
-            padding: 16px 24px;
-        }
+    header {
+      background: #d62300;
+      color: white;
+      padding: 16px 24px;
+    }
 
-        header h1 {
-            margin: 0;
-            font-size: 22px;
-        }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
 
-        main {
-            padding: 24px;
-            max-width: 1200px;
-            margin: auto;
-        }
+    header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      opacity: .9;
+    }
 
-        .kpis {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-bottom: 24px;
-        }
+    main {
+      padding: 24px;
+      max-width: 1200px;
+      margin: auto;
+    }
 
-        .card {
-            background: white;
-            border-radius: 10px;
-            padding: 16px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
-        }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
 
-        .kpi-label {
-            font-size: 13px;
-            color: #666;
-        }
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+    }
 
-        .kpi-value {
-            font-size: 28px;
-            font-weight: 700;
-            margin-top: 6px;
-        }
+    .kpi-label {
+      font-size: 13px;
+      color: #666;
+    }
 
-        .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-            margin-bottom: 24px;
-        }
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
 
-        h2 {
-            font-size: 16px;
-            margin: 0 0 12px;
-        }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
+    h2 {
+      font-size: 16px;
+      margin: 0 0 12px;
+    }
 
-        th,
-        td {
-            text-align: left;
-            padding: 8px;
-            border-bottom: 1px solid #eee;
-        }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
 
-        .badge {
-            padding: 3px 8px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 600;
-        }
+    th,
+    td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid #eee;
+    }
 
-        .PLACED {
-            background: #e3f2fd;
-            color: #1565c0;
-        }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
 
-        .PREPARING {
-            background: #fff3e0;
-            color: #e65100;
-        }
+    .PLACED {
+      background: #e3f2fd;
+      color: #1565c0;
+    }
 
-        .READY {
-            background: #e8f5e9;
-            color: #2e7d32;
-        }
+    .PREPARING {
+      background: #fff3e0;
+      color: #e65100;
+    }
 
-        button {
-            background: #d62300;
-            color: white;
-            border: 0;
-            border-radius: 6px;
-            padding: 5px 10px;
-            cursor: pointer;
-        }
+    .READY {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
 
-        select {
-            padding: 4px;
-        }
+    button {
+      background: #d62300;
+      color: white;
+      border: 0;
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
 
-        .filters {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 16px;
-            font-size: 14px;
-        }
+    select {
+      padding: 4px;
+    }
 
-        .filters input {
-            padding: 4px;
-        }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
 
-        .filters button {
-            background: white;
-            color: #d62300;
-            border: 1px solid #d62300;
-        }
+    .filters input {
+      padding: 4px;
+    }
 
-        #range-label {
-            color: #666;
-            margin-left: auto;
-        }
+    .filters button {
+      background: white;
+      color: #d62300;
+      border: 1px solid #d62300;
+    }
 
-        #range-label.error {
-            color: #c62828;
-            font-weight: 600;
-        }
-    </style>
+    #range-label {
+      color: #666;
+      margin-left: auto;
+    }
+
+    #range-label.error {
+      color: #c62828;
+      font-weight: 600;
+    }
+
+    footer {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 24px;
+      font-size: 12px;
+      color: #777;
+    }
+
+    @media (max-width: 800px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 
 <body>
-    <header>
-        <h1>🍔 RBA Ops Dashboard</h1>
-    </header>
-    <main>
-        <!-- Date range filter -->
-        <div class="card filters">
-            <label>From <input type="date" id="from"></label>
-            <label>To <input type="date" id="to"></label>
-            <button onclick="setRange(1)">Today</button>
-            <button onclick="setRange(7)">Last 7 days</button>
-            <button onclick="setRange(30)">Last 30 days</button>
-            <button onclick="setRange(null)">All time</button>
-            <select id="export-report">
-                <option value="kpis">KPIs summary</option>
-                <option value="channels">Revenue by channel</option>
-                <option value="stores">Store ranking</option>
-                <option value="hours">Orders by hour</option>
-                <option value="top-items">Top-selling items</option>
-                <option value="orders">All orders (one row per order)</option>
-            </select>
-            <button onclick="downloadCsv()">⬇ Download CSV</button>
-            <span id="range-label">Showing all time</span>
-        </div>
+  <header>
+    <h1>🍔 RBA Ops Dashboard</h1>
+    <p>Portfolio project · synthetic data · not affiliated with Restaurant Brands Asia or Burger King</p>
+  </header>
+  <main>
+    <!-- Date range filter -->
+    <div class="card filters">
+      <label>From <input type="date" id="from"></label>
+      <label>To <input type="date" id="to"></label>
+      <button onclick="setRange(1)">Today</button>
+      <button onclick="setRange(7)">Last 7 days</button>
+      <button onclick="setRange(30)">Last 30 days</button>
+      <button onclick="setRange(null)">All time</button>
+      <select id="export-report">
+        <option value="kpis">KPIs summary</option>
+        <option value="channels">Revenue by channel</option>
+        <option value="stores">Store ranking</option>
+        <option value="hours">Orders by hour</option>
+        <option value="top-items">Top-selling items</option>
+        <option value="orders">All orders (one row per order)</option>
+      </select>
+      <button onclick="downloadCsv()">⬇ Download CSV</button>
+      <span id="range-label">Showing all time</span>
+    </div>
 
-        <!-- KPI cards -->
-        <div class="kpis">
-            <div class="card">
-                <div class="kpi-label">Revenue</div>
-                <div class="kpi-value" id="k-rev">…</div>
-            </div>
-            <div class="card">
-                <div class="kpi-label">Orders</div>
-                <div class="kpi-value" id="k-orders">…</div>
-            </div>
-            <div class="card">
-                <div class="kpi-label">Average bill</div>
-                <div class="kpi-value" id="k-avg">…</div>
-            </div>
-            <div class="card">
-                <div class="kpi-label">Cancellation rate</div>
-                <div class="kpi-value" id="k-cancel">…</div>
-            </div>
-        </div>
+    <!-- KPI cards -->
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">Revenue</div>
+        <div class="kpi-value" id="k-rev">…</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Orders</div>
+        <div class="kpi-value" id="k-orders">…</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Average bill</div>
+        <div class="kpi-value" id="k-avg">…</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Cancellation rate</div>
+        <div class="kpi-value" id="k-cancel">…</div>
+      </div>
+    </div>
 
-        <!-- Charts -->
-        <div class="grid">
-            <div class="card">
-                <h2>Revenue by channel</h2><canvas id="channels"></canvas>
-            </div>
-            <div class="card">
-                <h2>Store ranking</h2><canvas id="stores"></canvas>
-            </div>
-        </div>
-        <div class="card" style="margin-bottom:24px">
-            <h2>Orders by hour
-                <select id="store">
-                    <option value="">All stores</option>
-                    <option value="1">Store 1</option>
-                    <option value="2">Store 2</option>
-                    <option value="3">Store 3</option>
-                    <option value="4">Store 4</option>
-                    <option value="5">Store 5</option>
-                </select>
-            </h2>
-            <canvas id="hours" height="80"></canvas>
-        </div>
+    <!-- Charts -->
+    <div class="grid">
+      <div class="card">
+        <h2>Revenue by channel</h2><canvas id="channels"></canvas>
+      </div>
+      <div class="card">
+        <h2>Store ranking</h2><canvas id="stores"></canvas>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:24px">
+      <h2>Orders by hour
+        <select id="store">
+          <option value="">All stores</option>
+        </select>
+      </h2>
+      <canvas id="hours" height="80"></canvas>
+    </div>
 
-        <!-- Top-selling items -->
-        <div class="card" style="margin-bottom:24px">
-            <h2>Top-selling items</h2>
-            <canvas id="top-items" height="110"></canvas>
-        </div>
+    <!-- Top-selling items -->
+    <div class="card" style="margin-bottom:24px">
+      <h2>Top-selling items</h2>
+      <canvas id="top-items" height="110"></canvas>
+    </div>
 
-        <!-- Revenue forecast -->
-        <div class="card" style="margin-bottom:24px">
-            <h2>Revenue forecast (next 14 days)</h2>
-            <canvas id="forecast" height="90"></canvas>
-            <p id="forecast-note" style="font-size:13px;color:#666;margin:8px 0 0"></p>
-        </div>
+    <!-- Revenue forecast -->
+    <div class="card" style="margin-bottom:24px">
+      <h2>Revenue forecast (next 14 days)</h2>
+      <canvas id="forecast" height="90"></canvas>
+      <p id="forecast-note" style="font-size:13px;color:#666;margin:8px 0 0"></p>
+    </div>
 
-        <!-- Order status board -->
-        <div class="card">
-            <h2>Live order board</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Order</th>
-                        <th>Store</th>
-                        <th>Channel</th>
-                        <th>Status</th>
-                        <th>Placed</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody id="board"></tbody>
-            </table>
-        </div>
-    </main>
+    <!-- Order status board -->
+    <div class="card">
+      <h2>Live order board</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Store</th>
+            <th>Channel</th>
+            <th>Status</th>
+            <th>Placed</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="board"></tbody>
+      </table>
+    </div>
+  </main>
+  <footer>
+    Portfolio project. All stores, orders and figures are generated (synthetic) data.
+    RBA Ops Dashboard is not affiliated with, endorsed by or connected to Restaurant Brands Asia Ltd or Burger King.
+  </footer>
 
-    <script>
-        const inr = n => "₹" + Number(n).toLocaleString("en-IN");
-        let hoursChart, channelsChart, storesChart, topChart, forecastChart;
+  <script>
+    Chart.defaults.animation = false;   // charts redraw every 10 s: no animation, so they don't flicker
+    const inr = n => "₹" + Number(n).toLocaleString("en-IN");
+    let hoursChart, channelsChart, storesChart, topChart, forecastChart;
+    let storeNames = {};                // store_id -> name, filled by loadStores()
 
-        // builds "?start=...&end=..." from the date boxes (plus any extra params)
-        function qs(extra = {}) {
-            const p = new URLSearchParams(extra);
-            const s = document.getElementById("from").value;
-            const e = document.getElementById("to").value;
-            if (s) p.set("start", s);
-            if (e) p.set("end", e);
-            const str = p.toString();
-            return str ? "?" + str : "";
+    // builds "?start=...&end=..." from the date boxes (plus any extra params)
+    function qs(extra = {}) {
+      const p = new URLSearchParams(extra);
+      const s = document.getElementById("from").value;
+      const e = document.getElementById("to").value;
+      if (s) p.set("start", s);
+      if (e) p.set("end", e);
+      const str = p.toString();
+      return str ? "?" + str : "";
+    }
+
+    // local date as YYYY-MM-DD
+    function ymd(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    // quick buttons: last N days including today; null = all time
+    function setRange(days) {
+      const from = document.getElementById("from"), to = document.getElementById("to");
+      if (days === null) {
+        from.value = ""; to.value = "";
+      } else {
+        const end = new Date(), start = new Date();
+        start.setDate(end.getDate() - (days - 1));
+        from.value = ymd(start); to.value = ymd(end);
+      }
+      refreshReports();
+    }
+
+    function refreshReports() {
+      const s = document.getElementById("from").value;
+      const e = document.getElementById("to").value;
+      const label = document.getElementById("range-label");
+      if (s && e && s > e) {
+        label.textContent = "Start date is after end date";
+        label.className = "error";
+        return;
+      }
+      label.className = "";
+      label.textContent = (s || e) ? `Showing ${s || "the beginning"} to ${e || "today"}` : "Showing all time";
+      drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop();
+    }
+
+    async function getJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(url + " -> " + res.status);
+      return res.json();
+    }
+
+    // fills the store picker with real store names (and remembers them for the order board)
+    async function loadStores() {
+      const stores = await getJSON("/stores");
+      const select = document.getElementById("store");
+      for (const s of stores) {
+        storeNames[s.store_id] = s.name;
+        const opt = document.createElement("option");
+        opt.value = s.store_id;
+        opt.textContent = s.name;
+        select.appendChild(opt);
+      }
+    }
+
+    async function drawKpis() {
+      const k = await getJSON("/reports/kpis" + qs());
+      document.getElementById("k-rev").textContent = inr(k.revenue ?? 0);
+      document.getElementById("k-orders").textContent = Number(k.total_orders).toLocaleString("en-IN");
+      document.getElementById("k-avg").textContent = inr(k.avg_bill ?? 0);
+      document.getElementById("k-cancel").textContent = (k.cancel_rate_pct ?? 0) + "%";
+    }
+
+    async function drawChannels() {
+      const data = await getJSON("/reports/channels" + qs());
+      if (channelsChart) channelsChart.destroy();
+      channelsChart = new Chart(document.getElementById("channels"), {
+        type: "bar",
+        data: {
+          labels: data.map(r => r.channel),
+          datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#d62300" }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
+    }
+
+    async function drawStores() {
+      const data = await getJSON("/reports/stores" + qs());
+      if (storesChart) storesChart.destroy();
+      storesChart = new Chart(document.getElementById("stores"), {
+        type: "bar",
+        data: {
+          labels: data.map(r => "#" + r.store_rank + " " + r.store),
+          datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#ff8732" }]
+        },
+        options: { indexAxis: "y", plugins: { legend: { display: false } } }
+      });
+    }
+
+    async function drawHours() {
+      const id = document.getElementById("store").value;
+      const data = await getJSON("/reports/hours" + qs(id ? { store_id: id } : {}));
+      if (hoursChart) hoursChart.destroy();
+      hoursChart = new Chart(document.getElementById("hours"), {
+        type: "line",
+        data: {
+          labels: data.map(r => r.hour + ":00"),
+          datasets: [{ label: "Orders", data: data.map(r => r.orders), borderColor: "#d62300" }]
+        },
+        options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+      });
+    }
+
+    // downloads the chosen report as CSV, for the current date range
+    function downloadCsv() {
+      const report = document.getElementById("export-report").value;
+      const extra = {};
+      const store = document.getElementById("store").value;
+      if (report === "hours" && store) extra.store_id = store; // same store as the chart
+      if (report === "top-items") extra.limit = 10;
+      window.location.href = "/export/" + report + ".csv" + qs(extra);
+    }
+
+    async function drawTop() {
+      const data = await getJSON("/reports/top-items" + qs({ limit: 10 }));
+      if (topChart) topChart.destroy();
+      topChart = new Chart(document.getElementById("top-items"), {
+        type: "bar",
+        data: {
+          labels: data.map(r => r.item),
+          datasets: [{ label: "Units sold", data: data.map(r => r.qty_sold), backgroundColor: "#ff8732" }]
+        },
+        options: {
+          indexAxis: "y",
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { afterLabel: c => "Revenue: " + inr(data[c.dataIndex].revenue) } }
+          }
         }
+      });
+    }
 
-        // local date as YYYY-MM-DD
-        function ymd(d) {
-            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    async function drawForecast() {
+      const f = await getJSON("/reports/forecast?days=14");
+      const note = document.getElementById("forecast-note");
+      if (forecastChart) forecastChart.destroy();
+      if (!f.forecast.length) { note.textContent = f.note; return; }
+      const hist = f.history, fut = f.forecast;
+      const pad = n => Array(n).fill(null);
+      const last = hist[hist.length - 1].normal;   // join the forecast lines onto the last normal day
+      // scale the y-axis to normal days, so one bad day doesn't flatten the whole chart
+      const top = Math.max(...hist.map(r => r.normal), ...fut.map(r => Math.max(r.model, r.baseline)));
+      const yMax = Math.ceil(top * 1.25 / 10000) * 10000;
+      forecastChart = new Chart(document.getElementById("forecast"), {
+        type: "line",
+        data: {
+          labels: hist.map(r => r.day).concat(fut.map(r => r.day)),
+          datasets: [
+            { label: "Actual", data: hist.map(r => r.revenue).concat(pad(fut.length)),
+              borderColor: "#d62300", pointRadius: 0 },
+            { label: "Unusual day (left out of training)",
+              data: hist.map(r => r.outlier ? Math.min(r.revenue, yMax) : null).concat(pad(fut.length)),
+              showLine: false, pointStyle: "triangle", pointRadius: 7, borderColor: "#7b1fa2", backgroundColor: "#7b1fa2" },
+            { label: "ML forecast", data: pad(hist.length - 1).concat([last], fut.map(r => r.model)),
+              borderColor: "#ff8732", borderDash: [6, 4], pointRadius: 0 },
+            { label: "Weekday average", data: pad(hist.length - 1).concat([last], fut.map(r => r.baseline)),
+              borderColor: "#999", borderDash: [2, 3], pointRadius: 0 }
+          ]
+        },
+        options: {
+          interaction: { mode: "index", intersect: false },
+          scales: { y: { beginAtZero: true, max: yMax } },
+          plugins: { tooltip: { callbacks: { label: c => c.datasetIndex === 1
+            ? "Unusual day: " + inr(Math.round(hist[c.dataIndex].revenue)) + " (normal ≈ " + inr(Math.round(hist[c.dataIndex].normal)) + ")"
+            : c.dataset.label + ": " + inr(Math.round(c.parsed.y)) } } }
         }
+      });
+      const e = f.evaluation;
+      const unusual = e.outlier_days
+        ? ` ${e.outlier_days} unusual day${e.outlier_days > 1 ? "s" : ""} (for example the server asleep or a simulator bug) ${e.outlier_days > 1 ? "were" : "was"} replaced by a normal value for training and not scored.`
+        : "";
+      const score = e.scored_days
+        ? `Tested on the last ${e.holdout_days} days (${e.scored_days} scored): the ML model was off by ${inr(Math.round(e.model_mae))} a day on average, ` +
+          `vs ${inr(Math.round(e.baseline_mae))} for the weekday average (${Math.abs(e.improvement_pct)}% ${e.improvement_pct >= 0 ? "better" : "worse"}).`
+        : `The last ${e.holdout_days} days were all unusual, so there is no score yet.`;
+      note.textContent = score + unusual + ` Expected revenue for the next 14 days: ${inr(Math.round(f.next_total_model))}.`;
+    }
 
-        // quick buttons: last N days including today; null = all time
-        function setRange(days) {
-            const from = document.getElementById("from"), to = document.getElementById("to");
-            if (days === null) {
-                from.value = ""; to.value = "";
-            } else {
-                const end = new Date(), start = new Date();
-                start.setDate(end.getDate() - (days - 1));
-                from.value = ymd(start); to.value = ymd(end);
-            }
-            refreshReports();
-        }
+    async function drawBoard() {
+      const rows = await getJSON("/orders/active");
+      document.getElementById("board").innerHTML = rows.map(o => `
+        <tr>
+          <td>#${o.order_id}</td><td>${storeNames[o.store_id] ?? o.store_id}</td><td>${o.channel}</td>
+          <td><span class="badge ${o.status}">${o.status}</span></td>
+          <td>${o.created_at.replace("T", " ").slice(0, 16)}</td>
+          <td><button onclick="advance(${o.order_id})">Next step →</button></td>
+        </tr>`).join("");
+    }
 
-        function refreshReports() {
-            const s = document.getElementById("from").value;
-            const e = document.getElementById("to").value;
-            const label = document.getElementById("range-label");
-            if (s && e && s > e) {
-                label.textContent = "Start date is after end date";
-                label.className = "error";
-                return;
-            }
-            label.className = "";
-            label.textContent = (s || e) ? `Showing ${s || "the beginning"} to ${e || "today"}` : "Showing all time";
-            drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop();
-        }
+    function getKey() {
+      let key = localStorage.getItem("rbaKey");
+      if (!key) {
+        key = prompt("Staff API key:");
+        if (key) localStorage.setItem("rbaKey", key);
+      }
+      return key;
+    }
 
-        async function getJSON(url) {
-            const res = await fetch(url);
-            if (!res.ok) throw new Error(url + " -> " + res.status);
-            return res.json();
-        }
+    async function advance(id) {
+      const res = await fetch(`/orders/${id}/advance`, {
+        method: "PATCH",
+        headers: { "X-API-Key": getKey() }
+      });
+      if (res.status === 401) {
+        localStorage.removeItem("rbaKey");
+        alert("Wrong API key. Click again to re-enter it.");
+        return;
+      }
+      drawBoard();
+      drawKpis();
+    }
 
-        async function drawKpis() {
-            const k = await getJSON("/reports/kpis" + qs());
-            document.getElementById("k-rev").textContent = inr(k.revenue ?? 0);
-            document.getElementById("k-orders").textContent = Number(k.total_orders).toLocaleString("en-IN");
-            document.getElementById("k-avg").textContent = inr(k.avg_bill ?? 0);
-            document.getElementById("k-cancel").textContent = (k.cancel_rate_pct ?? 0) + "%";
-        }
-
-        async function drawChannels() {
-            const data = await getJSON("/reports/channels" + qs());
-            if (channelsChart) channelsChart.destroy();
-            channelsChart = new Chart(document.getElementById("channels"), {
-                type: "bar",
-                data: {
-                    labels: data.map(r => r.channel),
-                    datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#d62300" }]
-                },
-                options: { plugins: { legend: { display: false } } }
-            });
-        }
-
-        async function drawStores() {
-            const data = await getJSON("/reports/stores" + qs());
-            if (storesChart) storesChart.destroy();
-            storesChart = new Chart(document.getElementById("stores"), {
-                type: "bar",
-                data: {
-                    labels: data.map(r => "#" + r.store_rank + " " + r.store),
-                    datasets: [{ label: "Revenue", data: data.map(r => r.revenue), backgroundColor: "#ff8732" }]
-                },
-                options: { indexAxis: "y", plugins: { legend: { display: false } } }
-            });
-        }
-
-        async function drawHours() {
-            const id = document.getElementById("store").value;
-            const data = await getJSON("/reports/hours" + qs(id ? { store_id: id } : {}));
-            if (hoursChart) hoursChart.destroy();
-            hoursChart = new Chart(document.getElementById("hours"), {
-                type: "line",
-                data: {
-                    labels: data.map(r => r.hour + ":00"),
-                    datasets: [{ label: "Orders", data: data.map(r => r.orders), borderColor: "#d62300" }]
-                },
-                options: { scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
-            });
-        }
-
-        // downloads the chosen report as CSV, for the current date range
-        function downloadCsv() {
-            const report = document.getElementById("export-report").value;
-            const extra = {};
-            const store = document.getElementById("store").value;
-            if (report === "hours" && store) extra.store_id = store;   // same store as the chart
-            if (report === "top-items") extra.limit = 10;
-            window.location.href = "/export/" + report + ".csv" + qs(extra);
-        }
-
-        async function drawTop() {
-            const data = await getJSON("/reports/top-items" + qs({ limit: 10 }));
-            if (topChart) topChart.destroy();
-            topChart = new Chart(document.getElementById("top-items"), {
-                type: "bar",
-                data: {
-                    labels: data.map(r => r.item),
-                    datasets: [{ label: "Units sold", data: data.map(r => r.qty_sold), backgroundColor: "#ff8732" }]
-                },
-                options: {
-                    indexAxis: "y",
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { afterLabel: c => "Revenue: " + inr(data[c.dataIndex].revenue) } }
-                    }
-                }
-            });
-        }
-
-        async function drawForecast() {
-            const f = await getJSON("/reports/forecast?days=14");
-            const note = document.getElementById("forecast-note");
-            if (forecastChart) forecastChart.destroy();
-            if (!f.forecast.length) { note.textContent = f.note; return; }
-            const hist = f.history, fut = f.forecast;
-            const pad = n => Array(n).fill(null);
-            const last = hist[hist.length - 1].revenue;          // join the forecast lines onto the last actual day
-            forecastChart = new Chart(document.getElementById("forecast"), {
-                type: "line",
-                data: {
-                    labels: hist.map(r => r.day).concat(fut.map(r => r.day)),
-                    datasets: [
-                        { label: "Actual", data: hist.map(r => r.revenue).concat(pad(fut.length)),
-                          borderColor: "#d62300", pointRadius: 0 },
-                        { label: "ML forecast", data: pad(hist.length - 1).concat([last], fut.map(r => r.model)),
-                          borderColor: "#ff8732", borderDash: [6, 4], pointRadius: 0 },
-                        { label: "Weekday average", data: pad(hist.length - 1).concat([last], fut.map(r => r.baseline)),
-                          borderColor: "#999", borderDash: [2, 3], pointRadius: 0 }
-                    ]
-                },
-                options: { interaction: { mode: "index", intersect: false }, scales: { y: { beginAtZero: true } } }
-            });
-            const e = f.evaluation;
-            note.textContent = `Tested on the last ${e.holdout_days} days: the ML model was off by ${inr(Math.round(e.model_mae))} a day on average, ` +
-                `vs ${inr(Math.round(e.baseline_mae))} for the weekday average (${Math.abs(e.improvement_pct)}% ${e.improvement_pct >= 0 ? "better" : "worse"}). ` +
-                `Expected revenue for the next 14 days: ${inr(Math.round(f.next_total_model))}.`;
-        }
-
-        async function drawBoard() {
-            const rows = await getJSON("/orders/active");
-            document.getElementById("board").innerHTML = rows.map(o => `
-      <tr>
-        <td>#${o.order_id}</td><td>${o.store_id}</td><td>${o.channel}</td>
-        <td><span class="badge ${o.status}">${o.status}</span></td>
-        <td>${o.created_at.replace("T", " ").slice(0, 16)}</td>
-        <td><button onclick="advance(${o.order_id})">Next step →</button></td>
-      </tr>`).join("");
-        }
-
-        function getKey() {
-            let key = localStorage.getItem("rbaKey");
-            if (!key) {
-                key = prompt("Staff API key:");
-                if (key) localStorage.setItem("rbaKey", key);
-            }
-            return key;
-        }
-
-        async function advance(id) {
-            const res = await fetch(`/orders/${id}/advance`, {
-                method: "PATCH",
-                headers: { "X-API-Key": getKey() }
-            });
-            if (res.status === 401) {
-                localStorage.removeItem("rbaKey");
-                alert("Wrong API key. Click again to re-enter it.");
-                return;
-            }
-            drawBoard();
-            drawKpis();
-        }
-
-        document.getElementById("store").addEventListener("change", drawHours);
-        document.getElementById("from").addEventListener("change", refreshReports);
-        document.getElementById("to").addEventListener("change", refreshReports);
-        setInterval(drawForecast, 5 * 60 * 1000);   // the forecast changes slowly: refresh every 5 minutes
-        drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); drawForecast(); drawBoard();
-        setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); }, 10000);   // refresh the board every 10 seconds
-    </script>
+    document.getElementById("store").addEventListener("change", drawHours);
+    document.getElementById("from").addEventListener("change", refreshReports);
+    document.getElementById("to").addEventListener("change", refreshReports);
+    setInterval(drawForecast, 5 * 60 * 1000); // the forecast changes slowly: refresh every 5 minutes
+    drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); drawForecast();
+    loadStores().catch(console.error).finally(drawBoard);
+    setInterval(() => { drawBoard(); drawKpis(); drawChannels(); drawStores(); drawHours(); drawTop(); }, 10000); // refresh every 10 seconds
+  </script>
 </body>
 
 </html>

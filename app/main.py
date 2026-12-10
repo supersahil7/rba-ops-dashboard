@@ -325,3 +325,9 @@ from app import simulator
 @app.on_event("startup")
 def _start_simulator():
     simulator.start(get_conn)
+
+
+# ---------- store list (store picker and order board) ----------
+@app.get("/stores")
+def stores():
+    return run_query("SELECT store_id, name FROM stores ORDER BY store_id")
