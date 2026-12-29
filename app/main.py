@@ -26,17 +26,23 @@ POOL_SIZE = int(os.environ.get("DB_POOL_SIZE", 10))
 _pool = None
 _pool_lock = threading.Lock()
 
+# Without these, a dropped database connection blocks a worker thread forever.
+# Once every worker is stuck, even /health stops answering and Render shows 502.
+DB_TIMEOUTS = dict(connection_timeout=10, read_timeout=30, write_timeout=30)
+
 def _db_config():
     """Same settings as before: env vars on Render, ~/.my.cnf locally and in CI."""
     if os.environ.get("DB_HOST"):
-        return dict(
+        cfg = dict(
             host=os.environ["DB_HOST"],
             port=int(os.environ.get("DB_PORT", 3306)),
             user=os.environ["DB_USER"],
             password=os.environ["DB_PASSWORD"],
             database=os.environ["DB_NAME"],
         )
-    return read_option_files(option_files=os.path.expanduser("~/.my.cnf"))
+    else:
+        cfg = read_option_files(option_files=os.path.expanduser("~/.my.cnf"))
+    return {**cfg, **DB_TIMEOUTS}
 
 def _get_pool():
     """Create the pool once, the first time it's needed (thread-safe)."""
@@ -55,19 +61,26 @@ def _get_pool():
 def get_conn():
     """Borrow a connection from the pool. conn.close() gives it back."""
     try:
-        return _get_pool().get_connection()
+        conn = _get_pool().get_connection()
     except mysql_errors.PoolError:
         # all pooled connections are busy: use a one-off connection instead
         return mysql.connector.connect(**_db_config())
+    # the database may have closed an idle pooled connection: reconnect it if so
+    try:
+        conn.ping(reconnect=True, attempts=2, delay=1)
+    except mysql.connector.Error:
+        conn.close()   # give it back to the pool before failing
+        raise
+    return conn
 
 def run_query(sql, params=()):
     conn = get_conn()
-    cur = conn.cursor(dictionary=True)
-    cur.execute(sql, params)
-    rows = cur.fetchall()
-    cur.close()
-    conn.close()
-    return rows
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(sql, params)
+        return cur.fetchall()
+    finally:
+        conn.close()   # always give the connection back, even when the query fails
 
 def date_filter(start, end, col="o.created_at"):
     """Extra SQL + params for an optional date range. Both dates are inclusive.
@@ -265,11 +278,12 @@ def advance_order(order_id: int):
         raise HTTPException(status_code=400, detail=f"Order is already {current}")
     new = NEXT_STATUS[current]
     conn = get_conn()
-    cur = conn.cursor()
-    cur.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new, order_id))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new, order_id))
+        conn.commit()
+    finally:
+        conn.close()
     return {"order_id": order_id, "from": current, "to": new}
 
 
