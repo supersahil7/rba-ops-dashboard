@@ -17,3 +17,20 @@ def test_pool_overflow_falls_back():
         assert c.is_connected()
     for c in conns:
         c.close()
+
+def test_failed_queries_give_connections_back():
+    # a query that fails must still return its connection to the pool
+    import mysql.connector
+    from app.main import run_query, _get_pool
+    for _ in range(POOL_SIZE * 2):
+        try:
+            run_query("SELECT * FROM no_such_table")
+        except mysql.connector.Error:
+            pass
+    conn = _get_pool().get_connection()   # raises PoolError if connections leaked
+    conn.close()
+
+def test_db_calls_have_timeouts():
+    from app.main import _db_config
+    cfg = _db_config()
+    assert cfg["connection_timeout"] and cfg["read_timeout"] and cfg["write_timeout"]
